@@ -1,0 +1,401 @@
+// ==============================================================================
+// PixelCraftStudio — Complete Prisma Schema
+// Database: PostgreSQL
+// ORM: Prisma
+// ==============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum ProductType {
+  NEXTJS_TEMPLATE
+  REACT_TEMPLATE
+  ADMIN_DASHBOARD
+  FIGMA_UI_KIT
+  GRAPHIC_TEMPLATE
+  CUSTOM_SERVICE
+}
+
+enum StockStatus {
+  IN_STOCK
+  OUT_OF_STOCK
+  COMING_SOON
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  CANCELLED
+}
+
+enum ContactMessageStatus {
+  NEW
+  READ
+  REPLIED
+  ARCHIVED
+}
+
+// -----------------------------------------------------------------------------
+// 1. ADMIN MODEL
+// -----------------------------------------------------------------------------
+
+model Admin {
+  id           String        @id @default(cuid())
+  name         String        @db.VarChar(100)
+  email        String        @unique @db.VarChar(191)
+  passwordHash String        @db.VarChar(255)
+  role         AdminRole     @default(ADMIN)
+  avatarUrl    String?       @db.VarChar(500)
+  isActive     Boolean       @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  activityLogs ActivityLog[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@map("admins")
+}
+
+// -----------------------------------------------------------------------------
+// 2. CATEGORY MODEL
+// -----------------------------------------------------------------------------
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique @db.VarChar(100)
+  slug        String    @unique @db.VarChar(120)
+  description String?   @db.Text
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+
+  @@index([slug])
+  @@index([isActive])
+  @@map("categories")
+}
+
+// -----------------------------------------------------------------------------
+// 3. PRODUCT MODEL (with soft-delete & rich storefront attributes)
+// -----------------------------------------------------------------------------
+
+model Product {
+  id               String         @id @default(cuid())
+  title            String         @db.VarChar(200)
+  slug             String         @unique @db.VarChar(150)
+  shortDescription String?        @db.VarChar(500)
+  description      String         @db.Text
+  categoryId       String
+  productType      ProductType
+  price            Decimal        @db.Decimal(10, 2)
+  salePrice        Decimal?       @db.Decimal(10, 2)
+  currency         String         @default("USD") @db.VarChar(10)
+  thumbnailUrl     String         @db.VarChar(500)
+  demoUrl          String?        @db.VarChar(500)
+  downloadUrl      String?        @db.VarChar(500)
+  targetCustomer   String?        @db.VarChar(150)
+  mainBenefit      String?        @db.VarChar(200)
+  tagline          String?        @db.VarChar(255)
+  badge            String?        @db.VarChar(50)
+  rating           Float          @default(5.0)
+  reviewsCount     Int            @default(0)
+  salesCount       Int            @default(0)
+  features         String[]
+  technologies     String[]
+  included         String[]
+  notIncluded      String[]
+  keyFeatures      Json?          // Array of { number, title, description }
+  whoIsItFor       Json?          // Object { freelancers, startups, smallBusinesses, agencies }
+  faqs             Json?          // Array of { question, answer }
+  license          Json?          // Object { permitted, restrictions, notes }
+  highlights       Json?          // Array of { label, value }
+  isFeatured       Boolean        @default(false)
+  isActive         Boolean        @default(true)
+  stockStatus      StockStatus    @default(IN_STOCK)
+  seoTitle         String?        @db.VarChar(200)
+  seoDescription   String?        @db.VarChar(320)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deletedAt        DateTime?      // Soft delete timestamp
+
+  category         Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images           ProductImage[]
+  orderItems       OrderItem[]
+  testimonials     Testimonial[]
+
+  @@index([slug])
+  @@index([categoryId])
+  @@index([productType])
+  @@index([stockStatus])
+  @@index([isActive])
+  @@index([isFeatured])
+  @@index([price])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("products")
+}
+
+// -----------------------------------------------------------------------------
+// 4. PRODUCT IMAGE MODEL
+// -----------------------------------------------------------------------------
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  imageUrl  String   @db.VarChar(500)
+  altText   String?  @db.VarChar(255)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([sortOrder])
+  @@map("product_images")
+}
+
+// -----------------------------------------------------------------------------
+// 5. CUSTOMER MODEL
+// -----------------------------------------------------------------------------
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(120)
+  email     String   @unique @db.VarChar(191)
+  phone     String?  @db.VarChar(50)
+  avatarUrl String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]
+
+  @@index([email])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+// -----------------------------------------------------------------------------
+// 6. ORDER MODEL
+// -----------------------------------------------------------------------------
+
+model Order {
+  id               String      @id @default(cuid())
+  orderNumber      String      @unique @db.VarChar(64)
+  customerId       String
+  status           OrderStatus @default(PENDING)
+  totalAmount      Decimal     @db.Decimal(10, 2)
+  currency         String      @default("USD") @db.VarChar(10)
+  paymentProvider  String?     @db.VarChar(50)
+  paymentReference String?     @unique @db.VarChar(255)
+  razorpayOrderId  String?     @db.VarChar(100)
+  paymentLinkId    String?     @db.VarChar(100)
+  paidAt           DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  customer         Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items            OrderItem[]
+
+  @@index([orderNumber])
+  @@index([customerId])
+  @@index([status])
+  @@index([paymentReference])
+  @@index([razorpayOrderId])
+  @@index([paymentLinkId])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+// -----------------------------------------------------------------------------
+// 7. ORDER ITEM MODEL
+// -----------------------------------------------------------------------------
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  productId  String
+  quantity   Int      @default(1)
+  unitPrice  Decimal  @db.Decimal(10, 2)
+  totalPrice Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+// -----------------------------------------------------------------------------
+// 8. TESTIMONIAL MODEL
+// -----------------------------------------------------------------------------
+
+model Testimonial {
+  id            String   @id @default(cuid())
+  customerName  String   @db.VarChar(120)
+  customerEmail String?  @db.VarChar(191)
+  avatarUrl     String?  @db.VarChar(500)
+  rating        Int      @default(5)
+  message       String   @db.Text
+  isApproved    Boolean  @default(false)
+  productId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  product       Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([isApproved])
+  @@index([rating])
+  @@index([createdAt])
+  @@map("testimonials")
+}
+
+// -----------------------------------------------------------------------------
+// 9. CONTACT MESSAGE MODEL
+// -----------------------------------------------------------------------------
+
+model ContactMessage {
+  id        String               @id @default(cuid())
+  name      String               @db.VarChar(120)
+  email     String               @db.VarChar(191)
+  phone     String?              @db.VarChar(50)
+  subject   String?              @db.VarChar(200)
+  message   String               @db.Text
+  status    ContactMessageStatus @default(NEW)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+// -----------------------------------------------------------------------------
+// 10. ACTIVITY LOG MODEL
+// -----------------------------------------------------------------------------
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  adminId     String?
+  action      String   @db.VarChar(100)
+  entityType  String   @db.VarChar(50)
+  entityId    String?  @db.VarChar(100)
+  description String?  @db.Text
+  ipAddress   String?  @db.VarChar(45)
+  userAgent   String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+
+  admin       Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([adminId])
+  @@index([action])
+  @@index([entityType])
+  @@index([entityId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// -----------------------------------------------------------------------------
+// 11. PORTFOLIO PROJECT MODEL
+// -----------------------------------------------------------------------------
+
+model Project {
+  id          String   @id @default(cuid())
+  slug        String   @unique @db.VarChar(150)
+  title       String   @db.VarChar(200)
+  client      String   @db.VarChar(150)
+  category    String   @db.VarChar(100)
+  year        String   @db.VarChar(20)
+  image       String   @db.VarChar(500)
+  summary     String   @db.Text
+  challenge   String   @db.Text
+  solution    String   @db.Text
+  results     String[]
+  techStack   String[]
+  liveUrl     String?  @db.VarChar(500)
+  githubUrl   String?  @db.VarChar(500)
+  featured    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([slug])
+  @@index([category])
+  @@index([featured])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("projects")
+}
+
+// -----------------------------------------------------------------------------
+// 12. SERVICE MODEL
+// -----------------------------------------------------------------------------
+
+model Service {
+  id           String   @id @default(cuid())
+  slug         String   @unique @db.VarChar(150)
+  title        String   @db.VarChar(150)
+  iconName     String   @db.VarChar(50)
+  shortDesc    String   @db.VarChar(500)
+  description  String   @db.Text
+  ctaText      String   @db.VarChar(100)
+  ctaHref      String   @db.VarChar(255)
+  deliverables String[]
+  timeline     String   @db.VarChar(100)
+  popular      Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([slug])
+  @@index([popular])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("services")
+}
+
+// -----------------------------------------------------------------------------
+// 13. FAQ MODEL
+// -----------------------------------------------------------------------------
+
+model Faq {
+  id        String   @id @default(cuid())
+  question  String   @db.VarChar(300)
+  answer    String   @db.Text
+  category  String   @db.VarChar(100)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+  @@index([sortOrder])
+  @@map("faqs")
+}
