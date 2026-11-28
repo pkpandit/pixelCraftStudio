@@ -42,7 +42,7 @@ export function CTASection({
           alt="PixelCraftStudio creative agency team workspace"
           fill
           loading="lazy"
-          quality={80}
+          quality={75}
           sizes="100vw"
           className="object-cover object-center grayscale contrast-125 brightness-95 opacity-70 dark:opacity-65"
         />
