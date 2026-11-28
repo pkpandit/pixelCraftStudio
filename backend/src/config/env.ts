@@ -28,6 +28,34 @@ const envSchema = z.object({
   SUPER_ADMIN_NAME: z.string().default("Studio Superadmin"),
   SUPER_ADMIN_EMAIL: z.string().email().default("admin@pixelcraftstudio.com"),
   SUPER_ADMIN_PASSWORD: z.string().min(8).default("AdminPassword123!"),
+}).superRefine((data, ctx) => {
+  if (data.NODE_ENV === "production") {
+    if (data.SUPER_ADMIN_PASSWORD === "AdminPassword123!") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["SUPER_ADMIN_PASSWORD"],
+        message:
+          "In production, SUPER_ADMIN_PASSWORD must be changed from the default 'AdminPassword123!'",
+      });
+    }
+    const accessSecret = data.JWT_ACCESS_SECRET || data.JWT_SECRET;
+    if (!accessSecret || accessSecret.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["JWT_ACCESS_SECRET"],
+        message:
+          "In production, JWT_ACCESS_SECRET (or JWT_SECRET) must be at least 32 characters long.",
+      });
+    }
+    if (!data.JWT_REFRESH_SECRET || data.JWT_REFRESH_SECRET.length < 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["JWT_REFRESH_SECRET"],
+        message:
+          "In production, JWT_REFRESH_SECRET must be at least 32 characters long.",
+      });
+    }
+  }
 });
 
 // Normalize input so CLIENT_URL / JWT_ACCESS_SECRET map cleanly
