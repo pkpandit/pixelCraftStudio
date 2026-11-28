@@ -4,11 +4,17 @@
   "private": true,
   "description": "PixelCraftStudio monorepo containing Next.js frontend and Express/TypeScript backend",
   "scripts": {
-    "dev": "npm run dev --prefix frontend",
+    "dev": "node scripts/dev.mjs",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:backend": "npm run dev --prefix backend",
+    "build": "npm run build:backend && npm run build:frontend",
     "build:frontend": "npm run build --prefix frontend",
     "build:backend": "npm run build --prefix backend",
+    "test": "npm test --prefix backend && npm run lint --prefix frontend",
+    "test:backend": "npm test --prefix backend",
+    "test:frontend": "npm run lint --prefix frontend",
+    "migrate:status": "npm run prisma:status --prefix backend",
+    "migrate:deploy": "npm run prisma:deploy --prefix backend",
     "seed:backend": "npm run seed --prefix backend",
     "install:all": "npm install --prefix frontend && npm install --prefix backend"
   }
