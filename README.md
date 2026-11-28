@@ -1,127 +1,192 @@
-# PixelCraftStudio — Full-Stack Monorepo
+# PixelCraftStudio
 
-PixelCraftStudio is a digital product & UI design studio platform. The codebase is organized into two completely decoupled workspaces:
-
-```
-PixelCraftStudio/
-├── frontend/             # Next.js 16 App Router, React, Tailwind CSS, Framer Motion
-├── backend/              # Node.js, Express, TypeScript, MongoDB (Mongoose), JWT Auth
-├── package.json          # Root workspace orchestration scripts
-└── README.md
-```
+PixelCraftStudio is a modern, production-ready digital products studio, website templates marketplace, and bespoke web development platform. Built with a decoupled monorepo architecture using **Next.js 16 (App Router)** on the frontend and a robust **Node.js, Express, TypeScript, Prisma, and PostgreSQL** backend with dual payment processing via **Stripe Checkout** and **Razorpay UPI QR**.
 
 ---
 
 ## Workspace Structure
 
-### 1. `frontend/` (Client Application)
-- **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
-- **Styling**: Tailwind CSS + Framer Motion
-- **Port**: `http://localhost:3000`
-- **Environment**: `.env.local` configured with `NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1`
-- **Resilience**: Integrated REST API client in [frontend/lib/api.ts](frontend/lib/api.ts) with automatic fallback to local catalog data for offline or zero-downtime operation.
+[frontend/](https://github.com/pkpandit/pixelCraftStudio/blob/main/frontend/README.md): Next.js public website and admin panel, served at [http://localhost:3000](http://localhost:3000/).
 
-### 2. `backend/` (REST API Server)
-- **Runtime**: Node.js + Express + TypeScript
-- **Database**: MongoDB via Mongoose ODM
-- **Authentication**: JWT (JSON Web Tokens) with `bcrypt` password hashing (12 salt rounds)
-- **Validation**: Strict Zod schema validation on request body, query, and params
-- **Security**: Helmet, Morgan, strict CORS whitelist (`http://localhost:3000`), standardized error handling
-- **Port**: `http://localhost:5000` (`/api/v1` endpoint prefix)
-- **Seeder**: Built-in seed script to populate products, services, and default admin
+[backend/](https://github.com/pkpandit/pixelCraftStudio/blob/main/backend/README.md): Node.js, Express, TypeScript, Prisma, PostgreSQL, Stripe, Razorpay, JWT, Zod, and Cloudinary API, served at [http://localhost:5000](http://localhost:5000/).
 
 ---
 
-## Quick Start
+## Local Service URLs
 
-### Prerequisites
-- Node.js 18+ installed
-- MongoDB instance running locally (`mongodb://127.0.0.1:27017`) or MongoDB Atlas URI
+When running locally in development:
 
-### 1. Install Dependencies
+- **Frontend Storefront:** [http://localhost:3000](http://localhost:3000/)
+- **Backend API Base:** [http://localhost:5000/api](http://localhost:5000/api)
+- **Backend Health Check:** [http://localhost:5000/api/health](http://localhost:5000/api/health)
+- **Admin Login:** [http://localhost:3000/admin/login](http://localhost:3000/admin/login)
+- **Admin Dashboard (after login):** [http://localhost:3000/admin/dashboard](http://localhost:3000/admin/dashboard)
+
+> [!IMPORTANT]
+> **The backend server and PostgreSQL database are required for the frontend to work.**  
+> The Next.js frontend is 100% database-driven. All digital products, categories, portfolio projects, client testimonials, contact submissions, and checkout workflows fetch dynamically from the Express backend API.
+
+---
+
+## Tech Stack Overview
+
+### Frontend
+- **Framework:** Next.js 16.4.6 (App Router) + React 19 + TypeScript
+- **Styling:** Tailwind CSS + Framer Motion (GPU-accelerated animations)
+- **Image Engine:** `next/image` with automatic AVIF and WebP transcoding
+- **Accessibility:** WCAG 2.1 AA compliant, skip-to-content bypass link, visible focus rings, and `prefers-reduced-motion` integration
+- **SEO:** Dynamic `/sitemap.xml`, `/robots.txt`, and Schema.org `Product` / `AggregateRating` JSON-LD structured data
+
+### Backend
+- **Runtime:** Node.js + Express 4 + TypeScript (compiles to `dist/`)
+- **Database & ORM:** PostgreSQL + Prisma ORM (13 models with financial decimal precision)
+- **Payments:** Dual gateway integration with Stripe Checkout and Razorpay UPI QR
+- **Security:** Raw-body webhook signature verification, timing-safe HMAC validation, idempotency replay protection, and 15-minute signed digital download tokens
+- **Protection:** Helmet HTTP headers, origin-locked CORS whitelist, sliding-window rate limiters, strict SVG upload ban (anti-XSS), and buffer magic-byte binary inspection
+- **Media CDN:** Cloudinary image and digital asset streaming
+
+---
+
+## Required Environment Variables
+
+Both the frontend and backend require environment configuration files before starting. Template files with safe placeholder values are provided:
+
+### 1. Backend Variables (`backend/.env`)
+Inspect [backend/.env.example](backend/.env.example) and [backend/.env.production.example](backend/.env.production.example). The following variables are required:
+
+| Variable | Description | Example / Origin |
+| :--- | :--- | :--- |
+| `PORT` | Local backend listening port | `5000` |
+| `NODE_ENV` | Environment mode | `development` or `production` |
+| `DATABASE_URL` | PostgreSQL connection string | `postgresql://USER:PASSWORD@localhost:5432/pixelCraft?schema=public` |
+| `FRONTEND_URL` | Allowed frontend origin for CORS | `http://localhost:3000` (Local) / `https://pixelcraftstudio.com` (Prod) |
+| `CLIENT_URL` | Client domain fallback | `http://localhost:3000` |
+| `JWT_ACCESS_SECRET` | Secret for 15-minute JWT access tokens (Min 32 chars) | Generated random 64-character hex |
+| `JWT_REFRESH_SECRET` | Secret for 7-day JWT refresh tokens (Min 32 chars) | Generated random 64-character hex |
+| `SUPER_ADMIN_PASSWORD` | Password for initial bootstrap admin | Strong unique password (cannot be default in production) |
+| `STRIPE_SECRET_KEY` | Stripe API Secret Key | `sk_test_...` (or `sk_live_...`) |
+| `STRIPE_WEBHOOK_SECRET`| Stripe Webhook Signing Secret | `whsec_...` |
+| `RAZORPAY_KEY_ID` | Razorpay Merchant Key ID | `rzp_test_...` (or `rzp_live_...`) |
+| `RAZORPAY_KEY_SECRET` | Razorpay Key Secret | From Razorpay Dashboard |
+| `RAZORPAY_WEBHOOK_SECRET` | Custom Webhook Secret | Configured in Razorpay Webhooks |
+| `CLOUDINARY_*` | Cloudinary Cloud Name, API Key, & API Secret | From Cloudinary Dashboard |
+
+> [!NOTE]
+> Generate secure 64-character hex keys locally using Node.js:  
+> `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+
+### 2. Frontend Variables (`frontend/.env.local`)
+Inspect [frontend/.env.example](frontend/.env.example) and [frontend/.env.production.example](frontend/.env.production.example):
+
+| Variable | Description | Value |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_API_URL` | Backend REST API endpoint base | `http://localhost:5000/api` |
+| `NEXT_PUBLIC_SITE_URL` | Canonical frontend site URL | `http://localhost:3000` |
+
+---
+
+## Local Development Quick Start
+
+Follow these steps to run the entire studio locally:
+
+### 1. Prerequisites
+- **Node.js:** v18.0.0 or higher (v20+ recommended)
+- **PostgreSQL:** Running locally or a cloud database instance (e.g. Railway, Neon, Supabase)
+- **npm:** v9.0.0 or higher
+
+### 2. Clone and Install Dependencies
 ```bash
-# From the root directory:
+git clone https://github.com/pkpandit/pixelCraftStudio.git
+cd pixelCraftStudio
+
+# Install dependencies across all workspaces
 npm run install:all
 ```
-*Or individually:*
+
+### 3. Configure Environment Files
+Copy the example files and update them with your PostgreSQL credentials:
 ```bash
-cd frontend && npm install
-cd ../backend && npm install
+# Backend configuration
+cp backend/.env.example backend/.env
+
+# Frontend configuration
+cp frontend/.env.example frontend/.env.local
 ```
 
-### 2. Configure Environment Variables
-- **Backend**: Inspect [backend/.env.example](backend/.env.example). Copy to `backend/.env` if not already present:
-  ```env
-  PORT=5000
-  NODE_ENV=development
-  MONGODB_URI=mongodb://127.0.0.1:27017/pixelcraftstudio
-  FRONTEND_URL=http://localhost:3000
-  JWT_SECRET=super-secret-jwt-key-replace-in-production-min32chars
-  JWT_EXPIRES_IN=7d
-  ```
-- **Frontend**: Inspect [frontend/.env.example](frontend/.env.example). [frontend/.env.local](frontend/.env.local) is pre-configured with:
-  ```env
-  NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
-  ```
-
-### 3. Seed Database (Products, Services, Admin Account)
+### 4. Setup Database & Seed Initial Catalog
+Apply the Prisma migration to create tables and seed the initial 5 categories, 6 production templates, 5 services, and default admin:
 ```bash
-# From root:
+# Check migration status
+npm run migrate:status
+
+# Deploy Prisma schema migrations
+npm run migrate:deploy
+
+# Seed initial templates and default admin
 npm run seed:backend
-
-# Or from backend/:
-cd backend
-npm run seed
 ```
-This populates MongoDB with:
-- 5 Digital Products (`saas-launchpad-pro`, `apex-design-system-figma`, etc.)
-- 5 Studio Services (`custom-website-design`, `website-development`, etc.)
-- Default Superadmin Account: `admin@pixelcraftstudio.com` / `AdminPassword123!`
 
-### 4. Run Development Servers
-Open two terminal tabs:
-
-**Terminal 1 — Backend API Server (`http://localhost:5000`):**
+### 5. Start Full-Stack Studio
+Start both the backend API and frontend Next.js server simultaneously with one command:
 ```bash
-npm run dev:backend
-# or cd backend && npm run dev
+npm run dev
 ```
 
-**Terminal 2 — Frontend Next.js Website (`http://localhost:3000`):**
-```bash
-npm run dev:frontend
-# or cd frontend && npm run dev
-```
+- Storefront: [http://localhost:3000](http://localhost:3000/)
+- Backend Health: [http://localhost:5000/api/health](http://localhost:5000/api/health)
+- Admin Login: [http://localhost:3000/admin/login](http://localhost:3000/admin/login)  
+  *(Default seed credentials: `admin@pixelcraftstudio.com` / `AdminPassword123!`)*
 
 ---
 
-## API Endpoints Overview
+## Root Monorepo Scripts Reference
 
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `GET` | `/api/v1/health` | Public | System health and uptime status |
-| `POST` | `/api/v1/auth/register` | Public | Register new user (first user gets `superadmin`) |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate admin user & receive JWT |
-| `GET` | `/api/v1/auth/me` | Protected | Current user profile |
-| `GET` | `/api/v1/products` | Public | Paginated products catalog with search & filters |
-| `GET` | `/api/v1/products/:slug` | Public | Single product details by slug |
-| `POST` | `/api/v1/products` | Admin | Create new digital product |
-| `PUT` | `/api/v1/products/:id` | Admin | Update product details |
-| `DELETE` | `/api/v1/products/:id` | Admin | Soft-delete product |
-| `GET` | `/api/v1/services` | Public | Studio services list |
-| `POST` | `/api/v1/inquiries` | Public | Submit client project inquiry |
-| `GET` | `/api/v1/inquiries` | Admin | View client inquiries with status pipeline |
-| `PATCH` | `/api/v1/inquiries/:id/status` | Admin | Update inquiry status (`pending`, `in-review`, etc.) |
-| `GET` | `/api/v1/admin/stats` | Admin | Aggregated dashboard revenue & inventory metrics |
+All primary operations can be executed directly from the root workspace directory:
+
+| Script | Command | Description |
+| :--- | :--- | :--- |
+| **`npm run dev`** | `node scripts/dev.mjs` | Starts **both** Express backend (5000) and Next.js frontend (3000) concurrently |
+| **`npm run dev:frontend`** | `npm run dev --prefix frontend` | Starts frontend development server only |
+| **`npm run dev:backend`** | `npm run dev --prefix backend` | Starts backend development server with `tsx` watch mode |
+| **`npm run build`** | `npm run build:backend && npm run build:frontend` | Compiles backend TypeScript to `dist/` and compiles frontend production routes |
+| **`npm test`** | `npm test --prefix backend && npm run lint --prefix frontend` | Runs the 8 backend automated security test suites and frontend ESLint |
+| **`npm run migrate:status`** | `npm run prisma:status --prefix backend` | Checks Prisma database schema migration status |
+| **`npm run migrate:deploy`** | `npm run prisma:deploy --prefix backend` | Safely applies pending SQL migrations in production |
+| **`npm run seed:backend`** | `npm run seed --prefix backend` | Idempotently seeds categories, products, services, and default admin |
+| **`npm run install:all`** | `npm i --prefix frontend && npm i --prefix backend` | Installs dependencies in both frontend and backend |
 
 ---
 
-## Production Build
+## Payment Webhook Architecture
 
-```bash
-# Build frontend
-npm run build:frontend
+PixelCraftStudio processes digital product sales through server-authoritative webhooks:
 
-# Build backend (compiles TypeScript to dist/)
-npm run build:backend
-```
+1. **Stripe Checkout Webhook:**
+   - **Endpoint:** `POST /api/webhooks/stripe` (and `/api/v1/webhooks/stripe`)
+   - **Verification:** Validates raw request buffer with `stripe.webhooks.constructEvent()` against `STRIPE_WEBHOOK_SECRET`.
+   - **Events:** `checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`.
+
+2. **Razorpay UPI QR Webhook:**
+   - **Endpoint:** `POST /api/webhooks/razorpay` (and `/api/v1/webhooks/razorpay`)
+   - **Verification:** Computes HMAC-SHA256 signature using `RAZORPAY_WEBHOOK_SECRET` and performs constant-time validation (`crypto.timingSafeEqual`).
+   - **Events:** `payment.captured`, `payment.failed`, `order.paid`.
+
+3. **Digital Asset Protection:**
+   - Orders become `PAID` exclusively via verified webhook events.
+   - Digital download URLs are redacted from all public product API responses.
+   - Customers receive a cryptographically signed download token valid for **15 minutes**. Unpaid, cancelled, or refunded orders receive **HTTP 403 Forbidden**.
+
+---
+
+## Production Deployment Notes
+
+- **Frontend:** Hosted on **Vercel** pointing to the `frontend/` directory with `NEXT_PUBLIC_API_URL` set to your live backend domain (`https://api.yourdomain.com/api`).
+- **Backend:** Hosted on **Railway**, **Render**, or a Node.js VPS pointing to the `backend/` directory with `NODE_ENV=production`.
+- **Database:** Managed **PostgreSQL** (e.g. Railway PostgreSQL, Neon, AWS RDS, Supabase) with SSL enabled (`sslmode=require`). In production CI/CD, always run `npm run migrate:deploy` (never run `migrate reset` or `migrate dev`).
+- **CORS:** The backend automatically strips trailing slashes and whitelists domains configured in `FRONTEND_URL` and `CLIENT_URL`.
+
+---
+
+## License
+
+This project is proprietary and licensed under the PixelCraftStudio Commercial License. All rights reserved.
