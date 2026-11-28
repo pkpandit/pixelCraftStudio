@@ -4,12 +4,19 @@ import { env } from "./env";
 // Exact origin whitelist:
 // In development: http://localhost:3000 (and configured FRONTEND_URL/CLIENT_URL)
 // In production: strictly the configured frontend domain(s)
+// Automatically strips trailing slashes and supports comma-separated domains
+const rawOrigins: string[] =
+  env.NODE_ENV === "production"
+    ? [env.FRONTEND_URL, env.CLIENT_URL]
+    : ["http://localhost:3000", env.FRONTEND_URL, env.CLIENT_URL];
+
 const allowedOrigins: string[] = Array.from(
   new Set(
-    (env.NODE_ENV === "production"
-      ? [env.FRONTEND_URL, env.CLIENT_URL]
-      : ["http://localhost:3000", env.FRONTEND_URL, env.CLIENT_URL]
-    ).filter((url): url is string => Boolean(url && typeof url === "string"))
+    rawOrigins
+      .filter((url): url is string => Boolean(url && typeof url === "string"))
+      .flatMap((url) => url.split(","))
+      .map((url) => url.trim().replace(/\/+$/, ""))
+      .filter((url) => url.length > 0)
   )
 );
 
